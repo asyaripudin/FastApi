@@ -1,0 +1,10 @@
+[project]
+name = "finalproject-ai-engineer"
+version = "0.1.0"
+description = "Final Project AI Engineer using FastAPI"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn"
+]
