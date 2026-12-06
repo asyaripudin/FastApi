@@ -5,6 +5,11 @@ description = "Final Project AI Engineer using FastAPI"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "chromadb>=1.5.9",
     "fastapi",
-    "uvicorn"
+    "google-genai>=3.7.0",
+    "langchain-text-splitters>=1.2.0",
+    "markitdown>=0.1.10",
+    "python-dotenv>=1.2.4",
+    "uvicorn",
 ]
