@@ -228,7 +228,6 @@ def validate_question(question: str) -> str:
 
     return question
 
-
 def validate_citations(answer: str, sources: list[dict]) -> str:
     if not answer:
         return NO_ANSWER
@@ -242,17 +241,27 @@ def validate_citations(answer: str, sources: list[dict]) -> str:
 
     valid_ids = {str(source["id"]) for source in sources}
 
-    cited_ids = set(re.findall(r"\[(\d+)\]", answer))
+    # Mengenali sitasi tunggal maupun gabungan.
+    # Contoh: [1], [2], [1, 3], [1, 2, 3].
+    citation_groups = re.findall(r"\[([0-9,\s]+)\]", answer)
+
+    cited_ids = set()
+
+    for group in citation_groups:
+        ids = re.findall(r"\d+", group)
+        cited_ids.update(ids)
 
     # Tolak jawaban jika tidak memiliki sitasi.
     if not cited_ids:
         return NO_ANSWER
 
-    # Tolak jawaban jika menggunakan nomor sumber yang tidak tersedia.
+    # Tolak jawaban jika menggunakan nomor sumber
+    # yang tidak tersedia.
     if not cited_ids.issubset(valid_ids):
         return NO_ANSWER
 
     return answer
+
 
 def answer_document_version(question: str, sources: list[dict]):
     question_lower = question.lower()
@@ -349,9 +358,11 @@ def answer_question(question: str) -> dict:
     metadatas = hits["metadatas"][0]
 
     relevant_results = [
-        (passage, distance)
-        for passage, distance in zip(passages, distances)
-        if distance <= settings.rag_distance_threshold
+    (index, passage, distance)
+    for index, (passage, distance) in enumerate(
+        zip(passages, distances)
+    )
+    if distance <= settings.rag_distance_threshold
     ]
 
     if not relevant_results:
@@ -361,9 +372,11 @@ def answer_question(question: str) -> dict:
             reason_code="no_relevant_context",
         )
 
-    passages = [passage for passage, _ in relevant_results]
+    passages = [passage for _, passage, _ in relevant_results]
 
-    best_distance = min(distance for _, distance in relevant_results)
+    best_distance = min(
+    distance for _, _, distance in relevant_results
+)
 
     confidence_label = (
         "high"
@@ -376,10 +389,12 @@ def answer_question(question: str) -> dict:
         "id": number,
         "document": metadata["document"],
         "excerpt": passage,
-        "metadata": hits["metadatas"][0][index],
+        "metadata": metadatas[index],
     }
-    for index, passage in enumerate(passages)
-    for number in [index + 1]
+    for number, (index, passage, _) in enumerate(
+        relevant_results,
+        start=1,
+    )
     ]
 
     metadata_answer = answer_document_version(question, sources)
@@ -422,6 +437,7 @@ dan patuhi seluruh aturan keamanan.
             temperature=0,
         ),
     )
+
 
     answer = validate_citations(
         result.text or NO_ANSWER,
