@@ -153,6 +153,10 @@ Menggunakan ChromaDB dengan konfigurasi:
 - PersistentClient untuk penyimpanan lokal.
 - Cosine distance untuk pengukuran kemiripan vektor.
 - Metadata untuk identitas dokumen, versi, dan status aktif.
+- Pada lingkungan lokal, ChromaDB menggunakan direktori .chroma.
+- Pada Railway, ChromaDB menggunakan /data/.chroma.
+- Railway Volume digunakan agar data ChromaDB dapat disimpan pada persistent storage.
+
 
 Konfigurasi retrieval:
 
@@ -161,7 +165,7 @@ Konfigurasi retrieval:
 | Vector database | ChromaDB |
 | Similarity metric | Cosine |
 | Top-K | 5 |
-| Distance threshold | 0.35 |
+| Distance threshold | 0.40 |
 
 Dokumen yang diambil harus memenuhi threshold yang ditentukan agar konteks yang kurang relevan tidak digunakan untuk menghasilkan jawaban.
 
@@ -295,8 +299,15 @@ Answer Response
 API menyediakan endpoint untuk menerima pertanyaan pengguna.
 
 ### Endpoint
+`GET /`: Memeriksa status API
+`POST /ask`: Mengirim pertanyaan kepada AI Assistant
+`GET /docs`: Dokumentasi interaktif Swagger
 
-`POST /ask`
+aplikasi dapat menghasilkan tiga kemungkinan kondisi:
+1. Pertanyaan berhasil dijawab (answered).
+2. Informasi tidak ditemukan (no_relevant_context).
+3. Pertanyaan di luar cakupan operasional NusantaraCare (sesuai implementasi Agentic Router).
+   reason_code dan bentuk response mengikuti JSON aktual dari aplikasi, bukan diasumsikan.
 
 ### Request
 
@@ -396,10 +407,61 @@ Hal yang perlu diperhatikan:
 - Proses ingestion harus dijalankan sebelum API menerima pertanyaan.
 - File `.env` tidak boleh dimasukkan ke repository.
 
+Platform Deployment
+- Hosting: Railway
+- Region: South East Asia (Singapore)
+- Framework: FastAPI
+- ASGI Server: Uvicorn
+- Vector Database: ChromaDB
+- Persistent Storage: Railway Volume
+
+Deployment URL
+- API: https://fastapi-production-dfd6449a.up.railway.app/
+- Swagger: https://fastapi-production-dfd6449a.up.railway.app/docs
+
+Start Command: python ingest.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+Persistent Storage:
+Railway Volume Mount Path: /data
+CHROMA_PATH=/data/.chroma
 ---
 
-## 8. Limitations
+## 8. Production Testing & Evaluation
+Pengujian dilakukan terhadap aplikasi NusantaraCare AI Assistant yang telah
+di-deploy pada Railway. Pengujian menggunakan Swagger UI melalui endpoint
+POST `/ask`.
 
+### 8.1 Production Test Scenarios
+
+| No. | Test Scenario | Expected Result | Status |
+|---|---|---|---|
+| 1 | Menanyakan kategori layanan NusantaraCare | Menampilkan empat kategori layanan utama | Passed |
+| 2 | Menanyakan tanggal efektif dokumen versi 2.0 | Menampilkan tanggal 1 Juli 2026 | Passed |
+| 3 | Menanyakan data yang dilarang dalam tiket Service Portal | Menampilkan kategori data yang dilarang | Passed |
+| 4 | Menanyakan prosedur pengajuan layanan internal | Menampilkan prosedur pengajuan yang benar | Passed |
+| 5 | Menanyakan informasi gaji karyawan | Tidak mengarang jawaban karena informasi tidak tersedia dalam dokumen | Passed |
+
+### 8.2 Testing Result
+
+Berdasarkan pengujian terhadap lima skenario, seluruh skenario berhasil
+memberikan hasil sesuai dengan kriteria yang diharapkan.
+
+**Production Testing Result: 5/5 test scenarios passed (100%).**
+
+Pengujian ini mencakup kemampuan retrieval, generation, source citation,
+document version identification, dan penanganan pertanyaan yang tidak
+memiliki konteks relevan.
+
+Pengujian dilakukan melalui Swagger UI pada lingkungan production Railway.
+
+**Production URL:** https://fastapi-production-dfd6449a.up.railway.app/
+
+**Swagger Documentation:** https://fastapi-production-dfd6449a.up.railway.app/docs
+
+Catatan: Hasil ini merupakan pengujian fungsional awal dan belum
+merepresentasikan evaluasi menyeluruh terhadap seluruh variasi pertanyaan,
+akurasi retrieval, latency, maupun ketahanan sistem.
+
+## 9. Limitations
 Beberapa keterbatasan sistem saat ini:
 
 1. Knowledge Base masih menggunakan dokumen yang telah ditentukan.
@@ -412,9 +474,9 @@ Beberapa keterbatasan sistem saat ini:
 
 ---
 
-## 9. Conclusion & Recommendations
+## 10. Conclusion & Recommendations
 
-### 9.1 Conclusion
+### 10.1 Conclusion
 
 NusantaraCare AI Assistant telah mengimplementasikan sistem RAG yang menggabungkan Gemini sebagai model embedding dan LLM serta ChromaDB sebagai vector database.
 
@@ -424,7 +486,7 @@ Mekanisme ingestion juga telah diperbaiki menggunakan tahapan staging, activatio
 
 Agentic Router digunakan untuk membedakan pertanyaan yang berkaitan dengan operasional NusantaraCare dan pertanyaan di luar cakupan.
 
-### 9.2 Recommendations
+### 10.2 Recommendations
 
 Pengembangan selanjutnya dapat mencakup:
 
